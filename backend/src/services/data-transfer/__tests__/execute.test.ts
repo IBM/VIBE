@@ -1,4 +1,5 @@
 import type { ImportRequest } from '@ibm-vibe/types';
+import { ExportableDataType } from '@ibm-vibe/types';
 import { executeImportBundle } from '../execute';
 import db from '../../../db/database';
 import * as agentRepo from '../../../db/repositories/agentRepo';
@@ -855,5 +856,89 @@ describe('executeImportBundle', () => {
 
 		expect(() => executeImportBundle(request)).toThrow('create failure');
 		expect(mockedDb.transaction).toHaveBeenCalledTimes(1);
+	});
+
+	it('preserves existing DB secret when overwriting an LLM config with masked api_key', () => {
+		mockedConfigRepo.getLLMConfigs.mockReturnValue([
+			{
+				id: 10,
+				name: 'OpenAI Primary',
+				provider: 'openai',
+				config: '{"model":"gpt-4","api_key":"sk-real-db-secret"}',
+				priority: 1
+			}
+		] as any);
+
+		const llmConfig = {
+			name: 'OpenAI Primary',
+			provider: 'openai',
+			config: '{"model":"gpt-4o","api_key":"********"}',
+			priority: 1
+		};
+
+		const request = createImportRequest({
+			bundle: {
+				version: 1,
+				exported_at: '2026-03-03T12:00:00.000Z',
+				data: {
+					llm_configs: [llmConfig as any]
+				}
+			},
+			resolutions: {
+				[buildLLMConfigItemKey(llmConfig as any)]: {
+					item_key: buildLLMConfigItemKey(llmConfig as any),
+					decision: 'overwrite'
+				}
+			}
+		});
+
+		const result = executeImportBundle(request);
+		expect(result.items).toEqual([
+			expect.objectContaining({
+				entity_type: ExportableDataType.LLM_CONFIGS,
+				action: 'updated'
+			})
+		]);
+		expect(mockedConfigRepo.updateLLMConfig).toHaveBeenCalledWith(10, {
+			name: 'OpenAI Primary',
+			provider: 'openai',
+			config: '{"model":"gpt-4o","api_key":"sk-real-db-secret"}',
+			priority: 1
+		});
+	});
+
+	it('sanitizes masked api_key to empty string when creating a new LLM config from bundle', () => {
+		mockedConfigRepo.getLLMConfigs.mockReturnValue([]);
+
+		const llmConfig = {
+			name: 'New Bundle LLM',
+			provider: 'openai',
+			config: '{"model":"gpt-4o","api_key":"********"}',
+			priority: 5
+		};
+
+		const request = createImportRequest({
+			bundle: {
+				version: 1,
+				exported_at: '2026-03-03T12:00:00.000Z',
+				data: {
+					llm_configs: [llmConfig as any]
+				}
+			},
+			resolutions: {
+				[buildLLMConfigItemKey(llmConfig as any)]: {
+					item_key: buildLLMConfigItemKey(llmConfig as any),
+					decision: 'create_new'
+				}
+			}
+		});
+
+		executeImportBundle(request);
+		expect(mockedConfigRepo.createLLMConfig).toHaveBeenCalledWith({
+			name: 'New Bundle LLM',
+			provider: 'openai',
+			config: '{"model":"gpt-4o","api_key":""}',
+			priority: 5
+		});
 	});
 });

@@ -65,6 +65,7 @@ export async function startTestBackend(): Promise<TestBackend> {
 		env: {
 			...process.env,
 			PORT: String(port),
+			HOST: '127.0.0.1',
 			DB_PATH: dbPath,
 			NODE_ENV: 'test',
 			// Suppress migration logs

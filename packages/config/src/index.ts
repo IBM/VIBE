@@ -11,12 +11,26 @@ const outboundEnvSchema = {
 	OUTBOUND_ALLOW_PRIVATE_NETWORKS: booleanFlag(false)
 };
 
+const defaultCorsOrigins = 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5100,http://127.0.0.1:5100';
+
+const parseCorsOrigins = (raw: string): string[] | '*' => {
+	const trimmed = raw.trim();
+	if (trimmed === '*') {
+		return '*';
+	}
+	return trimmed
+		.split(',')
+		.map((origin) => origin.trim())
+		.filter((origin) => origin.length > 0);
+};
+
 const backendEnvSchema = z.object({
 	PORT: z.coerce.number().default(5100),
 	HOST: z.string().default('localhost'),
 	AGENT_SERVICE_URL: z.string().default('http://localhost:5002'),
 	AGENT_SERVICE_TIMEOUT: z.coerce.number().nonnegative().default(0),
 	DB_PATH: z.string().default('./data/agent-testing.db'),
+	CORS_ORIGIN: z.string().default(defaultCorsOrigins),
 	...outboundEnvSchema
 });
 
@@ -31,6 +45,7 @@ const agentServiceApiSchema = z.object({
 	POLLER_MAX_INTERVAL_MS: z.coerce.number().positive().default(60000),
 	POLLER_BACKOFF_MULTIPLIER: z.coerce.number().positive().default(1.5),
 	POLLER_MAX_CONCURRENT_JOBS: z.coerce.number().int().positive().default(3),
+	CORS_ORIGIN: z.string().default(defaultCorsOrigins),
 	...outboundEnvSchema
 });
 
@@ -47,6 +62,7 @@ export const loadBackendConfig = (
 	server: { port: number; host: string };
 	agentService: { url: string; timeout: number };
 	database: { path: string };
+	cors: { origin: string[] | '*' };
 	outbound: { allowLoopback: boolean; allowPrivateNetworks: boolean };
 } => {
 	const parsed = backendEnvSchema.parse(env);
@@ -61,6 +77,9 @@ export const loadBackendConfig = (
 		},
 		database: {
 			path: parsed.DB_PATH
+		},
+		cors: {
+			origin: parseCorsOrigins(parsed.CORS_ORIGIN)
 		},
 		outbound: {
 			allowLoopback: parsed.OUTBOUND_ALLOW_LOOPBACK,
@@ -81,6 +100,7 @@ export const loadAgentServiceApiConfig = (
 		backoffMultiplier: number;
 		maxConcurrentJobs: number;
 	};
+	cors: { origin: string[] | '*' };
 	outbound: { allowLoopback: boolean; allowPrivateNetworks: boolean };
 } => {
 	const parsed = agentServiceApiSchema.parse(env);
@@ -102,6 +122,9 @@ export const loadAgentServiceApiConfig = (
 			maxIntervalMs: parsed.POLLER_MAX_INTERVAL_MS,
 			backoffMultiplier: parsed.POLLER_BACKOFF_MULTIPLIER,
 			maxConcurrentJobs: parsed.POLLER_MAX_CONCURRENT_JOBS
+		},
+		cors: {
+			origin: parseCorsOrigins(parsed.CORS_ORIGIN)
 		},
 		outbound: {
 			allowLoopback: parsed.OUTBOUND_ALLOW_LOOPBACK,

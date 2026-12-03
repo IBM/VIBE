@@ -281,7 +281,7 @@ describe('buildExportBundle', () => {
 				id: 31,
 				name: 'Primary LLM',
 				provider: 'openai',
-				config: '{"model":"gpt-4.1"}',
+				config: '{"model":"gpt-4.1","api_key":"sk-export-secret"}',
 				priority: 10,
 				created_at: '2026-03-01T10:00:00.000Z',
 				updated_at: '2026-03-01T10:00:00.000Z'
@@ -313,7 +313,7 @@ describe('buildExportBundle', () => {
 			{
 				name: 'Primary LLM',
 				provider: 'openai',
-				config: '{"model":"gpt-4.1"}',
+				config: '{"model":"gpt-4.1","api_key":"********"}',
 				priority: 10
 			}
 		]);

@@ -73,10 +73,10 @@ describe('llm-configs routes', () => {
 	};
 
 	describe('GET /api/llm-configs', () => {
-		it('returns all configs without pagination', async () => {
+		it('returns all configs without pagination with secrets masked', async () => {
 			(mockHasPaginationParams as any).mockReturnValue(false);
 			(mockGetConfigs as any).mockReturnValue([
-				{ id: 1, name: 'Config 1', provider: 'openai', config: '{}', priority: 100 },
+				{ id: 1, name: 'Config 1', provider: 'openai', config: '{"api_key":"sk-secret-1"}', priority: 100 },
 				{ id: 2, name: 'Config 2', provider: 'anthropic', config: '{}', priority: 200 }
 			]);
 
@@ -84,24 +84,28 @@ describe('llm-configs routes', () => {
 
 			expect(mockGetConfigs).toHaveBeenCalled();
 			expect(jsonMock).toHaveBeenCalledWith([
-				{ id: 1, name: 'Config 1', provider: 'openai', config: '{}', priority: 100 },
+				{ id: 1, name: 'Config 1', provider: 'openai', config: '{"api_key":"********"}', priority: 100 },
 				{ id: 2, name: 'Config 2', provider: 'anthropic', config: '{}', priority: 200 }
 			]);
 		});
 
-		it('returns paginated configs when pagination params provided', async () => {
+		it('returns paginated configs with secrets masked', async () => {
 			mockReq.query = { limit: '10', offset: '0' };
 			(mockHasPaginationParams as any).mockReturnValue(true);
 			(mockValidatePaginationOrError as any).mockReturnValue({ limit: 10, offset: 0 });
 			(mockGetLLMConfigsWithCount as any).mockReturnValue({
-				data: [{ id: 1, name: 'Config 1', provider: 'openai', config: '{}', priority: 100 }],
+				data: [
+					{ id: 1, name: 'Config 1', provider: 'openai', config: '{"api_key":"sk-secret"}', priority: 100 }
+				],
 				total: 1
 			});
 
 			await callRoute('get', '/');
 
 			expect(jsonMock).toHaveBeenCalledWith({
-				data: [{ id: 1, name: 'Config 1', provider: 'openai', config: '{}', priority: 100 }],
+				data: [
+					{ id: 1, name: 'Config 1', provider: 'openai', config: '{"api_key":"********"}', priority: 100 }
+				],
 				total: 1,
 				limit: 10,
 				offset: 0
@@ -122,13 +126,13 @@ describe('llm-configs routes', () => {
 	});
 
 	describe('GET /api/llm-configs/:id', () => {
-		it('returns a config by id', async () => {
+		it('returns a config by id with secrets masked', async () => {
 			mockReq.params = { id: '1' };
 			(mockGetConfigById as any).mockReturnValue({
 				id: 1,
 				name: 'Test Config',
 				provider: 'openai',
-				config: '{"model":"gpt-4"}',
+				config: '{"model":"gpt-4","api_key":"sk-secret"}',
 				priority: 100
 			});
 
@@ -139,7 +143,7 @@ describe('llm-configs routes', () => {
 				id: 1,
 				name: 'Test Config',
 				provider: 'openai',
-				config: '{"model":"gpt-4"}',
+				config: '{"model":"gpt-4","api_key":"********"}',
 				priority: 100
 			});
 		});
@@ -177,18 +181,18 @@ describe('llm-configs routes', () => {
 	});
 
 	describe('POST /api/llm-configs', () => {
-		it('creates a new config with string config', async () => {
+		it('creates a new config and returns masked response', async () => {
 			mockReq.body = {
 				name: 'New Config',
 				provider: 'openai',
-				config: '{"model":"gpt-4"}',
+				config: '{"model":"gpt-4","api_key":"sk-secret"}',
 				priority: 150
 			};
 			(mockCreateLLMConfig as any).mockReturnValue({
 				id: 1,
 				name: 'New Config',
 				provider: 'openai',
-				config: '{"model":"gpt-4"}',
+				config: '{"model":"gpt-4","api_key":"sk-secret"}',
 				priority: 150
 			});
 
@@ -197,7 +201,7 @@ describe('llm-configs routes', () => {
 			expect(mockCreateLLMConfig).toHaveBeenCalledWith({
 				name: 'New Config',
 				provider: 'openai',
-				config: '{"model":"gpt-4"}',
+				config: '{"model":"gpt-4","api_key":"sk-secret"}',
 				priority: 150
 			});
 			expect(statusMock).toHaveBeenCalledWith(201);
@@ -205,7 +209,7 @@ describe('llm-configs routes', () => {
 				id: 1,
 				name: 'New Config',
 				provider: 'openai',
-				config: '{"model":"gpt-4"}',
+				config: '{"model":"gpt-4","api_key":"********"}',
 				priority: 150
 			});
 		});
@@ -314,51 +318,97 @@ describe('llm-configs routes', () => {
 	});
 
 	describe('PUT /api/llm-configs/:id', () => {
-		it('updates an existing config', async () => {
+		it('updates an existing config and preserves existing secret when masked', async () => {
 			mockReq.params = { id: '1' };
 			mockReq.body = {
 				name: 'Updated Config',
 				provider: 'anthropic',
-				config: '{"model":"claude-3"}',
+				config: '{"model":"claude-3","api_key":"********"}',
 				priority: 200
 			};
+			(mockGetConfigById as any).mockReturnValue({
+				id: 1,
+				name: 'Existing Config',
+				provider: 'anthropic',
+				config: '{"model":"claude-2","api_key":"sk-real-anthropic-key"}',
+				priority: 100
+			});
 			(mockUpdateLLMConfig as any).mockReturnValue({
 				id: 1,
 				name: 'Updated Config',
 				provider: 'anthropic',
-				config: '{"model":"claude-3"}',
+				config: '{"model":"claude-3","api_key":"sk-real-anthropic-key"}',
 				priority: 200
 			});
 
 			await callRoute('put', '/:id');
 
-			expect(mockUpdateLLMConfig).toHaveBeenCalledWith(1, expect.any(Object));
+			expect(mockUpdateLLMConfig).toHaveBeenCalledWith(1, {
+				name: 'Updated Config',
+				provider: 'anthropic',
+				config: '{"model":"claude-3","api_key":"sk-real-anthropic-key"}',
+				priority: 200
+			});
 			expect(jsonMock).toHaveBeenCalledWith({
 				id: 1,
 				name: 'Updated Config',
 				provider: 'anthropic',
-				config: '{"model":"claude-3"}',
+				config: '{"model":"claude-3","api_key":"********"}',
 				priority: 200
 			});
 		});
 
-		it('converts object config to string', async () => {
+		it('converts object config to string and preserves existing secret', async () => {
 			mockReq.params = { id: '1' };
 			mockReq.body = {
 				name: 'Updated Config',
-				config: { model: 'claude-3' }
+				config: { model: 'claude-3', api_key: '********' }
 			};
+			(mockGetConfigById as any).mockReturnValue({
+				id: 1,
+				name: 'Existing Config',
+				provider: 'anthropic',
+				config: '{"model":"claude-2","api_key":"sk-existing-key"}',
+				priority: 100
+			});
 			(mockUpdateLLMConfig as any).mockReturnValue({
 				id: 1,
 				name: 'Updated Config',
-				config: '{"model":"claude-3"}'
+				config: '{"model":"claude-3","api_key":"sk-existing-key"}'
 			});
 
 			await callRoute('put', '/:id');
 
 			expect(mockUpdateLLMConfig).toHaveBeenCalledWith(
 				1,
-				expect.objectContaining({ config: '{"model":"claude-3"}' })
+				expect.objectContaining({ config: '{"model":"claude-3","api_key":"sk-existing-key"}' })
+			);
+		});
+
+		it('updates key when a new unmasked key is provided', async () => {
+			mockReq.params = { id: '1' };
+			mockReq.body = {
+				name: 'Updated Config',
+				config: { model: 'claude-3', api_key: 'sk-new-key' }
+			};
+			(mockGetConfigById as any).mockReturnValue({
+				id: 1,
+				name: 'Existing Config',
+				provider: 'anthropic',
+				config: '{"model":"claude-2","api_key":"sk-old-key"}',
+				priority: 100
+			});
+			(mockUpdateLLMConfig as any).mockReturnValue({
+				id: 1,
+				name: 'Updated Config',
+				config: '{"model":"claude-3","api_key":"sk-new-key"}'
+			});
+
+			await callRoute('put', '/:id');
+
+			expect(mockUpdateLLMConfig).toHaveBeenCalledWith(
+				1,
+				expect.objectContaining({ config: '{"model":"claude-3","api_key":"sk-new-key"}' })
 			);
 		});
 
@@ -375,7 +425,7 @@ describe('llm-configs routes', () => {
 		it('returns 404 when config not found', async () => {
 			mockReq.params = { id: '999' };
 			mockReq.body = { name: 'Test' };
-			(mockUpdateLLMConfig as any).mockReturnValue(null);
+			(mockGetConfigById as any).mockReturnValue(null);
 
 			await callRoute('put', '/:id');
 
@@ -386,7 +436,7 @@ describe('llm-configs routes', () => {
 		it('handles errors gracefully', async () => {
 			mockReq.params = { id: '1' };
 			mockReq.body = { name: 'Test' };
-			(mockUpdateLLMConfig as any).mockImplementation(() => {
+			(mockGetConfigById as any).mockImplementation(() => {
 				throw new Error('Database error');
 			});
 
