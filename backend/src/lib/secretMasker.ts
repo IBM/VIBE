@@ -1,84 +1,52 @@
-import { LLMConfig } from '@ibm-vibe/types';
+import type { LLMConfig } from '@ibm-vibe/types';
 
 export const MASKED_SECRET_PLACEHOLDER = '********';
 
-/**
- * Masks sensitive fields (api_key) in an LLMConfig's config JSON string.
- */
+export const parseLLMConfig = (input: unknown): Record<string, unknown> | undefined => {
+	try {
+		const value = typeof input === 'string' ? JSON.parse(input) : input;
+		if (value && typeof value === 'object' && !Array.isArray(value)) {
+			return { ...value };
+		}
+	} catch {}
+	return undefined;
+};
+
 export const maskLLMConfig = (llmConfig: LLMConfig): LLMConfig => {
-	if (!llmConfig || !llmConfig.config) {
-		return llmConfig;
-	}
-
-	try {
-		const parsed = typeof llmConfig.config === 'string' ? JSON.parse(llmConfig.config) : llmConfig.config;
-		if (parsed && typeof parsed === 'object' && 'api_key' in parsed) {
-			if (typeof parsed.api_key === 'string' && parsed.api_key.length > 0) {
-				return {
-					...llmConfig,
-					config: JSON.stringify({
-						...parsed,
-						api_key: MASKED_SECRET_PLACEHOLDER
-					})
-				};
-			}
-		}
-	} catch {
-		// Non-JSON config strings are preserved unmodified
-	}
-
-	return llmConfig;
+	if (!llmConfig) return llmConfig;
+	const parsed = parseLLMConfig(llmConfig.config);
+	if (!parsed) return { ...llmConfig, config: '{}' };
+	if (parsed.api_key === undefined || parsed.api_key === '') return llmConfig;
+	return { ...llmConfig, config: JSON.stringify({ ...parsed, api_key: MASKED_SECRET_PLACEHOLDER }) };
 };
 
-/**
- * Merges updated config payload with existing config from DB.
- * If updated config's api_key is masked or omitted, preserves the existing unmasked api_key.
- */
-export const mergeLLMConfigSecrets = (newConfigInput: unknown, existingConfigStr: string): string => {
-	let existingParsed: Record<string, unknown> = {};
-	try {
-		if (typeof existingConfigStr === 'string') {
-			existingParsed = JSON.parse(existingConfigStr);
-		}
-	} catch {
-		existingParsed = {};
-	}
+export const mergeLLMConfigSecrets = (input: unknown, existingConfig: string, sameProvider: boolean): string => {
+	const existing = parseLLMConfig(existingConfig);
+	const next = input === undefined ? { ...existing } : parseLLMConfig(input);
+	if (!next) throw new Error('LLM config must be a JSON object');
+	if (input === undefined) delete next.api_key;
 
-	let newParsed: Record<string, unknown> = {};
-	try {
-		if (typeof newConfigInput === 'string') {
-			newParsed = JSON.parse(newConfigInput);
-		} else if (newConfigInput && typeof newConfigInput === 'object') {
-			newParsed = { ...newConfigInput } as Record<string, unknown>;
-		}
-	} catch {
-		return typeof newConfigInput === 'string' ? newConfigInput : JSON.stringify(newConfigInput);
-	}
-
-	if (
-		newParsed.api_key === MASKED_SECRET_PLACEHOLDER ||
-		(newParsed.api_key === undefined && existingParsed.api_key !== undefined)
-	) {
-		if (existingParsed.api_key !== undefined) {
-			newParsed.api_key = existingParsed.api_key;
+	if (next.api_key === undefined || next.api_key === MASKED_SECRET_PLACEHOLDER) {
+		delete next.api_key;
+		if (
+			sameProvider &&
+			existing &&
+			next.base_url === existing.base_url &&
+			typeof existing.api_key === 'string' &&
+			existing.api_key !== MASKED_SECRET_PLACEHOLDER
+		) {
+			next.api_key = existing.api_key;
 		}
 	}
-
-	return JSON.stringify(newParsed);
+	return JSON.stringify(next);
 };
 
-/**
- * Sanitizes imported bundle config to prevent storing the masked placeholder as a real API key.
- */
 export const sanitizeImportedConfig = (configStr: string): string => {
-	try {
-		const parsed = JSON.parse(configStr);
-		if (parsed && typeof parsed === 'object' && parsed.api_key === MASKED_SECRET_PLACEHOLDER) {
-			parsed.api_key = '';
-			return JSON.stringify(parsed);
-		}
-	} catch {
-		// Non-JSON config strings are preserved unmodified
+	const parsed = parseLLMConfig(configStr);
+	if (!parsed) throw new Error('LLM config must be a JSON object');
+	if (parsed.api_key === MASKED_SECRET_PLACEHOLDER) {
+		parsed.api_key = '';
+		return JSON.stringify(parsed);
 	}
 	return configStr;
 };

@@ -268,6 +268,7 @@ const exportBundleDataByType = (types: Set<ExportableDataType>): ExportBundleDat
 		data.llm_configs = getLLMConfigs()
 			.map(maskLLMConfig)
 			.map((config) => ({
+				source_id: config.id,
 				name: config.name,
 				provider: config.provider,
 				config: config.config,

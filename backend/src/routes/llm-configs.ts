@@ -8,7 +8,7 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { logError } from '../lib/logger';
 import { parseIdParam } from '../lib/routeHelpers';
 import { assertSafeOutboundUrl, OutboundBlockedError } from '@ibm-vibe/outbound-guard';
-import { maskLLMConfig, mergeLLMConfigSecrets } from '../lib/secretMasker';
+import { maskLLMConfig, mergeLLMConfigSecrets, parseLLMConfig, sanitizeImportedConfig } from '../lib/secretMasker';
 
 const parseHttpUrl = (value: string): URL | null => {
 	try {
@@ -131,6 +131,9 @@ router.post(
 					.json({ error: 'Missing required fields: name, provider, and config are required' });
 			}
 
+			if (!parseLLMConfig(config)) {
+				return res.status(400).json({ error: 'LLM config must be a JSON object' });
+			}
 			const outboundCheck = checkBaseUrlForSave(config);
 			if (outboundCheck.error) {
 				return res.status(400).json({ error: outboundCheck.error });
@@ -144,7 +147,7 @@ router.post(
 			const newConfig: LLMConfig = {
 				name,
 				provider,
-				config: configStr,
+				config: sanitizeImportedConfig(configStr),
 				priority: priority || 100
 			};
 
@@ -177,9 +180,13 @@ router.put(
 				return res.status(404).json({ error: 'LLM config not found' });
 			}
 
-			let configStr = config;
-			if (config !== undefined) {
-				configStr = mergeLLMConfigSecrets(config, existingConfig.config);
+			if (config !== undefined && !parseLLMConfig(config)) {
+				return res.status(400).json({ error: 'LLM config must be a JSON object' });
+			}
+			const sameProvider = !provider || provider === existingConfig.provider;
+			let configStr: string | undefined;
+			if (config !== undefined || !sameProvider) {
+				configStr = mergeLLMConfigSecrets(config, existingConfig.config, sameProvider);
 			}
 
 			const outboundCheck = checkBaseUrlForSave(configStr);

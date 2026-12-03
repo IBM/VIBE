@@ -60,7 +60,7 @@ describe('secretMasker', () => {
 			};
 
 			const masked = maskLLMConfig(config);
-			expect(masked.config).toBe('not-json');
+			expect(masked.config).toBe('{}');
 		});
 
 		it('returns input if falsy', () => {
@@ -73,7 +73,7 @@ describe('secretMasker', () => {
 			const existingConfig = JSON.stringify({ model: 'gpt-4', api_key: 'sk-real-secret' });
 			const newConfig = JSON.stringify({ model: 'gpt-4o', api_key: MASKED_SECRET_PLACEHOLDER });
 
-			const merged = mergeLLMConfigSecrets(newConfig, existingConfig);
+			const merged = mergeLLMConfigSecrets(newConfig, existingConfig, true);
 			const parsed = JSON.parse(merged);
 			expect(parsed.api_key).toBe('sk-real-secret');
 			expect(parsed.model).toBe('gpt-4o');
@@ -83,7 +83,7 @@ describe('secretMasker', () => {
 			const existingConfig = JSON.stringify({ model: 'gpt-4', api_key: 'sk-real-secret' });
 			const newConfig = JSON.stringify({ model: 'gpt-4o' });
 
-			const merged = mergeLLMConfigSecrets(newConfig, existingConfig);
+			const merged = mergeLLMConfigSecrets(newConfig, existingConfig, true);
 			const parsed = JSON.parse(merged);
 			expect(parsed.api_key).toBe('sk-real-secret');
 			expect(parsed.model).toBe('gpt-4o');
@@ -93,7 +93,7 @@ describe('secretMasker', () => {
 			const existingConfig = JSON.stringify({ model: 'gpt-4', api_key: 'sk-old-secret' });
 			const newConfig = JSON.stringify({ model: 'gpt-4', api_key: 'sk-new-secret' });
 
-			const merged = mergeLLMConfigSecrets(newConfig, existingConfig);
+			const merged = mergeLLMConfigSecrets(newConfig, existingConfig, true);
 			const parsed = JSON.parse(merged);
 			expect(parsed.api_key).toBe('sk-new-secret');
 		});
@@ -102,7 +102,7 @@ describe('secretMasker', () => {
 			const existingConfig = JSON.stringify({ model: 'gpt-4', api_key: 'sk-old-secret' });
 			const newConfig = JSON.stringify({ model: 'gpt-4', api_key: '' });
 
-			const merged = mergeLLMConfigSecrets(newConfig, existingConfig);
+			const merged = mergeLLMConfigSecrets(newConfig, existingConfig, true);
 			const parsed = JSON.parse(merged);
 			expect(parsed.api_key).toBe('');
 		});
@@ -111,14 +111,28 @@ describe('secretMasker', () => {
 			const existingConfig = JSON.stringify({ model: 'gpt-4', api_key: 'sk-real-secret' });
 			const newConfigObj = { model: 'gpt-4.1', api_key: MASKED_SECRET_PLACEHOLDER };
 
-			const merged = mergeLLMConfigSecrets(newConfigObj, existingConfig);
+			const merged = mergeLLMConfigSecrets(newConfigObj, existingConfig, true);
 			const parsed = JSON.parse(merged);
 			expect(parsed.api_key).toBe('sk-real-secret');
 			expect(parsed.model).toBe('gpt-4.1');
 		});
 
-		it('handles non-JSON inputs gracefully', () => {
-			expect(mergeLLMConfigSecrets('plain-text', 'not-json')).toBe('plain-text');
+		it('drops the saved key for a changed URL or provider, including provider-only edits', () => {
+			const existing = '{"base_url":"https://old.example","api_key":"saved"}';
+			expect(JSON.parse(mergeLLMConfigSecrets({ base_url: 'https://new.example' }, existing, true))).toEqual({
+				base_url: 'https://new.example'
+			});
+			expect(JSON.parse(mergeLLMConfigSecrets(undefined, existing, false))).toEqual({
+				base_url: 'https://old.example'
+			});
+		});
+
+		it('drops a placeholder when no saved key exists', () => {
+			expect(mergeLLMConfigSecrets({ api_key: MASKED_SECRET_PLACEHOLDER }, '{}', true)).toBe('{}');
+		});
+
+		it('rejects non-JSON inputs', () => {
+			expect(() => mergeLLMConfigSecrets('plain-text', 'not-json', true)).toThrow('JSON object');
 		});
 	});
 
@@ -137,7 +151,7 @@ describe('secretMasker', () => {
 		});
 
 		it('handles invalid JSON gracefully', () => {
-			expect(sanitizeImportedConfig('bad-json')).toBe('bad-json');
+			expect(() => sanitizeImportedConfig('bad-json')).toThrow('JSON object');
 		});
 	});
 });

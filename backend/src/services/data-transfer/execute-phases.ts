@@ -195,7 +195,11 @@ export const importLlmConfigs = ({
 		const existingConfig = existingMatches.length === 1 ? existingMatches[0] : undefined;
 		const finalName = planItem.final_name || llmConfig.name;
 		if (planItem.selected_decision === 'overwrite' && existingConfig?.id) {
-			const mergedConfig = mergeLLMConfigSecrets(llmConfig.config, existingConfig.config);
+			const mergedConfig = mergeLLMConfigSecrets(
+				llmConfig.config,
+				existingConfig.config,
+				llmConfig.provider === existingConfig.provider
+			);
 			updateLLMConfig(existingConfig.id, {
 				name: finalName,
 				provider: llmConfig.provider,

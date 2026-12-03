@@ -37,6 +37,22 @@ describe('llm-configs save-time outbound checks', () => {
 		);
 	});
 
+	it.each(['post', 'put'] as const)('rejects malformed config on %s', async (method) => {
+		const path = method === 'post' ? '/' : '/:id';
+		const { status } = await invoke(
+			findHandler(method, path),
+			{
+				name: 'x',
+				provider: 'openai',
+				config: '{"api_key":"example",}'
+			},
+			{ id: '3' }
+		);
+		expect(status).toHaveBeenCalledWith(400);
+		expect(mockCreateLLMConfig).not.toHaveBeenCalled();
+		expect(mockUpdateLLMConfig).not.toHaveBeenCalled();
+	});
+
 	describe('POST /', () => {
 		it('rejects a malformed base_url with 400 and does not save', async () => {
 			const post = findHandler('post', '/');
