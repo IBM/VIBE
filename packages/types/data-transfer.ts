@@ -73,6 +73,7 @@ export const exportedTestSuiteSchema = z.object({
 });
 
 export const exportedLlmConfigSchema = z.object({
+	source_id: z.number().int().optional(),
 	name: z.string(),
 	provider: z.string(),
 	config: z.string(),

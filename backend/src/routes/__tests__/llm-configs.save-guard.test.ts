@@ -6,9 +6,11 @@ jest.mock('../../utils/pagination');
 
 import llmConfigsRouter from '../llm-configs';
 import * as queries from '../../db/queries';
+import { llmConfigService } from '../../services/llm-config-service';
 
 const mockCreateLLMConfig = queries.createLLMConfig as jest.MockedFunction<typeof queries.createLLMConfig>;
 const mockUpdateLLMConfig = queries.updateLLMConfig as jest.MockedFunction<typeof queries.updateLLMConfig>;
+const mockGetConfigById = llmConfigService.getConfigById as jest.MockedFunction<typeof llmConfigService.getConfigById>;
 
 const findHandler = (method: string, path: string) => {
 	const layer = (llmConfigsRouter as any).stack.find(
@@ -30,6 +32,25 @@ describe('llm-configs save-time outbound checks', () => {
 		jest.clearAllMocks();
 		mockCreateLLMConfig.mockImplementation((config: any) => ({ id: 1, ...config }) as any);
 		mockUpdateLLMConfig.mockImplementation((id: number, updates: any) => ({ id, ...updates }) as any);
+		mockGetConfigById.mockImplementation(
+			(id: number) => ({ id, name: 'x', provider: 'ollama', config: '{}', priority: 100 }) as any
+		);
+	});
+
+	it.each(['post', 'put'] as const)('rejects malformed config on %s', async (method) => {
+		const path = method === 'post' ? '/' : '/:id';
+		const { status } = await invoke(
+			findHandler(method, path),
+			{
+				name: 'x',
+				provider: 'openai',
+				config: '{"api_key":"example",}'
+			},
+			{ id: '3' }
+		);
+		expect(status).toHaveBeenCalledWith(400);
+		expect(mockCreateLLMConfig).not.toHaveBeenCalled();
+		expect(mockUpdateLLMConfig).not.toHaveBeenCalled();
 	});
 
 	describe('POST /', () => {

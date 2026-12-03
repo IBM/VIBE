@@ -25,6 +25,7 @@ import {
 	listResponseMaps
 } from '../../db/repositories/templateRepo';
 import { buildConversationReferenceKey, buildSuiteReferenceKey } from './identity';
+import { maskLLMConfig } from '../../lib/secretMasker';
 
 const toBoolean = (value: unknown): boolean => {
 	if (typeof value === 'boolean') return value;
@@ -264,12 +265,15 @@ const exportBundleDataByType = (types: Set<ExportableDataType>): ExportBundleDat
 	}
 
 	if (types.has(ExportableDataType.LLM_CONFIGS)) {
-		data.llm_configs = getLLMConfigs().map((config) => ({
-			name: config.name,
-			provider: config.provider,
-			config: config.config,
-			priority: config.priority
-		}));
+		data.llm_configs = getLLMConfigs()
+			.map(maskLLMConfig)
+			.map((config) => ({
+				source_id: config.id,
+				name: config.name,
+				provider: config.provider,
+				config: config.config,
+				priority: config.priority
+			}));
 	}
 
 	if (types.has(ExportableDataType.REQUEST_TEMPLATES)) {

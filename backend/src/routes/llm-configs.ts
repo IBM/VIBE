@@ -8,6 +8,7 @@ import { asyncHandler } from '../lib/asyncHandler';
 import { logError } from '../lib/logger';
 import { parseIdParam } from '../lib/routeHelpers';
 import { assertSafeOutboundUrl, OutboundBlockedError } from '@ibm-vibe/outbound-guard';
+import { maskLLMConfig, mergeLLMConfigSecrets, parseLLMConfig, sanitizeImportedConfig } from '../lib/secretMasker';
 
 const parseHttpUrl = (value: string): URL | null => {
 	try {
@@ -73,7 +74,7 @@ router.get(
 
 				const { data, total } = getLLMConfigsWithCount(queryParams);
 				return res.json({
-					data,
+					data: data.map(maskLLMConfig),
 					total,
 					limit: queryParams.limit,
 					offset: queryParams.offset
@@ -81,7 +82,7 @@ router.get(
 			}
 
 			const configs = llmConfigService.getConfigs();
-			return res.json(configs);
+			return res.json(configs.map(maskLLMConfig));
 		} catch (error: any) {
 			logError('Error fetching LLM configs:', error);
 			return res.status(500).json({ error: error.message });
@@ -106,7 +107,7 @@ router.get(
 				return res.status(404).json({ error: 'LLM config not found' });
 			}
 
-			return res.json(config);
+			return res.json(maskLLMConfig(config));
 		} catch (error: any) {
 			logError('Error fetching LLM config:', error);
 			return res.status(500).json({ error: error.message });
@@ -130,6 +131,9 @@ router.post(
 					.json({ error: 'Missing required fields: name, provider, and config are required' });
 			}
 
+			if (!parseLLMConfig(config)) {
+				return res.status(400).json({ error: 'LLM config must be a JSON object' });
+			}
 			const outboundCheck = checkBaseUrlForSave(config);
 			if (outboundCheck.error) {
 				return res.status(400).json({ error: outboundCheck.error });
@@ -143,12 +147,13 @@ router.post(
 			const newConfig: LLMConfig = {
 				name,
 				provider,
-				config: configStr,
+				config: sanitizeImportedConfig(configStr),
 				priority: priority || 100
 			};
 
 			const createdConfig = createLLMConfig(newConfig);
-			return res.status(201).json(warnings.length > 0 ? { ...createdConfig, warnings } : createdConfig);
+			const maskedConfig = maskLLMConfig(createdConfig);
+			return res.status(201).json(warnings.length > 0 ? { ...maskedConfig, warnings } : maskedConfig);
 		} catch (error: any) {
 			logError('Error creating LLM config:', error);
 			return res.status(500).json({ error: error.message });
@@ -169,23 +174,35 @@ router.put(
 			}
 
 			const { name, provider, config, priority } = req.body;
-			const outboundCheck = checkBaseUrlForSave(config);
+
+			const existingConfig = llmConfigService.getConfigById(id);
+			if (!existingConfig) {
+				return res.status(404).json({ error: 'LLM config not found' });
+			}
+
+			if (config !== undefined && !parseLLMConfig(config)) {
+				return res.status(400).json({ error: 'LLM config must be a JSON object' });
+			}
+			if (provider != null && typeof provider !== 'string') {
+				return res.status(400).json({ error: 'Provider must be a string' });
+			}
+			const nextProvider = provider || existingConfig.provider;
+			let configStr: string | undefined;
+			if (config !== undefined || nextProvider !== existingConfig.provider) {
+				configStr = mergeLLMConfigSecrets(config, existingConfig.config, existingConfig.provider, nextProvider);
+			}
+
+			const outboundCheck = checkBaseUrlForSave(configStr);
 			if (outboundCheck.error) {
 				return res.status(400).json({ error: outboundCheck.error });
 			}
 			const warnings = outboundCheck.warnings;
 
-			// Convert config to string if it's an object
-			let configStr = config;
-			if (config && typeof config !== 'string') {
-				configStr = JSON.stringify(config);
-			}
-
 			// Create the update object
 			const updates: Partial<LLMConfig> = {};
 			updates.name = name ? name : updates.name;
 			updates.provider = provider ? provider : updates.provider;
-			updates.config = configStr ? configStr : updates.config;
+			updates.config = configStr !== undefined ? configStr : updates.config;
 			updates.priority = priority ? priority : updates.priority;
 
 			// Update the LLM config
@@ -194,7 +211,8 @@ router.put(
 				return res.status(404).json({ error: 'LLM config not found' });
 			}
 
-			return res.json(warnings.length > 0 ? { ...updatedConfig, warnings } : updatedConfig);
+			const maskedConfig = maskLLMConfig(updatedConfig);
+			return res.json(warnings.length > 0 ? { ...maskedConfig, warnings } : maskedConfig);
 		} catch (error: any) {
 			logError('Error updating LLM config:', error);
 			return res.status(500).json({ error: error.message });

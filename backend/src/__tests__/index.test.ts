@@ -7,8 +7,9 @@ describe('backend bootstrap', () => {
 	it('wires middleware, routes, and health endpoint', () => {
 		const use = jest.fn();
 		const get = jest.fn();
-		const listen = jest.fn((_port: number, cb?: () => void) => {
-			if (cb) cb();
+		const listen = jest.fn((_port: number, hostOrCb?: string | (() => void), cb?: () => void) => {
+			const callback = typeof hostOrCb === 'function' ? hostOrCb : cb;
+			if (callback) callback();
 			return {};
 		});
 		const json = jest.fn(() => 'json-mw');
@@ -39,7 +40,10 @@ describe('backend bootstrap', () => {
 		jest.doMock('../routes/templates', () => 'templates-route');
 		jest.doMock('../routes/response-maps', () => 'response-maps-route');
 		jest.doMock('../routes/data-transfer', () => 'data-transfer-route');
-		jest.doMock('../config', () => ({ serverConfig: { port: 4321 } }));
+		jest.doMock('../config', () => ({
+			serverConfig: { port: 4321, host: '127.0.0.1' },
+			corsConfig: { origin: ['http://localhost:3000'] }
+		}));
 
 		const logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
 		const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -48,7 +52,12 @@ describe('backend bootstrap', () => {
 			require('../index');
 		});
 
-		expect(cors).toHaveBeenCalled();
+		expect(cors).toHaveBeenCalledWith(
+			expect.objectContaining({
+				origin: expect.any(Function),
+				credentials: true
+			})
+		);
 		expect(json).toHaveBeenCalledWith({ limit: '150mb' });
 		expect(json).toHaveBeenCalledWith();
 		expect(use).toHaveBeenCalledWith('/api/agents', 'agents-route');
@@ -82,7 +91,7 @@ describe('backend bootstrap', () => {
 		expect(errorRes.status).toHaveBeenCalledWith(500);
 		expect(errorRes.json).toHaveBeenCalledWith({ error: 'Something went wrong!' });
 
-		expect(listen).toHaveBeenCalledWith(4321, expect.any(Function));
+		expect(listen).toHaveBeenCalledWith(4321, '127.0.0.1', expect.any(Function));
 
 		logSpy.mockRestore();
 		errorSpy.mockRestore();

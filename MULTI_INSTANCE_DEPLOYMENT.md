@@ -206,6 +206,8 @@ FRONTEND_PORT=3000
 DB_PATH=./data/agent-testing-instance1.db
 ```
 
+The launcher allows browser requests from the instance’s frontend and backend ports on `localhost` and `127.0.0.1`. Set `CORS_ORIGIN` in the instance environment to supply an explicit comma-separated list of origins.
+
 Use `env.instance1.example` as the committed template. Keep concrete `env.instance*` files local only.
 
 ### Creating a new instance

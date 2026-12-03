@@ -11,6 +11,7 @@ export const BACKEND_CONFIG = agentServiceApiConfig.backend;
 export const DEFAULT_TIMEOUT = agentServiceApiConfig.defaults.requestTimeout;
 export const HEALTH_CHECK_INTERVAL = agentServiceApiConfig.defaults.healthCheckInterval;
 export const POLLER_CONFIG = agentServiceApiConfig.poller;
+export const CORS_CONFIG = agentServiceApiConfig.cors;
 
 const backendUrl = new URL(BACKEND_CONFIG.url);
 const backendPort = backendUrl.port ? Number(backendUrl.port) : backendUrl.protocol === 'https:' ? 443 : 80;

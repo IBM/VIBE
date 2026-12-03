@@ -1,3 +1,4 @@
+import { parseLLMConfig } from '../../lib/secretMasker';
 import type { ExportBundle } from '@ibm-vibe/types';
 import {
 	buildAgentItemKey,
@@ -64,6 +65,7 @@ export const validateBundleSemantics = (bundle: ExportBundle): string | undefine
 	}
 
 	for (const config of bundle.data.llm_configs || []) {
+		if (!parseLLMConfig(config.config)) return `LLM config "${config.name}" must contain a JSON object`;
 		const duplicateKeyError = registerItemKey(
 			itemKeys,
 			buildLLMConfigItemKey(config),

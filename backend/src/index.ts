@@ -17,15 +17,16 @@ import conversationTurnTargetsRoutes from './routes/conversation-turn-targets';
 import templateRoutes from './routes/templates';
 import responseMapRoutes from './routes/response-maps';
 import dataTransferRoutes from './routes/data-transfer';
-import { serverConfig } from './config';
+import { serverConfig, corsConfig } from './config';
+import { getCorsOptions, DisallowedOriginError } from '@ibm-vibe/config';
 
 const app = express();
-const port = serverConfig.port;
+const { port, host } = serverConfig;
 const shouldLog = process.env.NODE_ENV !== 'test';
 const dataTransferJsonParser = express.json({ limit: '150mb' });
 
 // Middleware
-app.use(cors());
+app.use(cors(getCorsOptions(corsConfig.origin)));
 app.use('/api/data-transfer', dataTransferJsonParser, dataTransferRoutes);
 app.use(express.json());
 
@@ -54,6 +55,10 @@ app.get('/api/health', (_req: Request, res: Response) => {
 
 // Basic error handling middleware
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+	if (err instanceof DisallowedOriginError) {
+		res.status(403).json({ error: err.message });
+		return;
+	}
 	/* istanbul ignore next */
 	if (shouldLog) {
 		console.error(err.stack);
@@ -62,9 +67,9 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 // Start the server
-app.listen(port, () => {
+app.listen(port, host, () => {
 	/* istanbul ignore next */
 	if (shouldLog) {
-		console.log(`Server is running on port ${port}`);
+		console.log(`Server is running at http://${host}:${port}`);
 	}
 });

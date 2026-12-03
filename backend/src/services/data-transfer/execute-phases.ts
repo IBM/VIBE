@@ -49,6 +49,7 @@ import {
 	getConversationReferenceKey,
 	getSuiteReferenceKey
 } from './identity';
+import { mergeLLMConfigSecrets, sanitizeImportedConfig } from '../../lib/secretMasker';
 import {
 	addToNameLookup,
 	getRequiredLookupId,
@@ -194,10 +195,16 @@ export const importLlmConfigs = ({
 		const existingConfig = existingMatches.length === 1 ? existingMatches[0] : undefined;
 		const finalName = planItem.final_name || llmConfig.name;
 		if (planItem.selected_decision === 'overwrite' && existingConfig?.id) {
+			const mergedConfig = mergeLLMConfigSecrets(
+				llmConfig.config,
+				existingConfig.config,
+				existingConfig.provider,
+				llmConfig.provider
+			);
 			updateLLMConfig(existingConfig.id, {
 				name: finalName,
 				provider: llmConfig.provider,
-				config: llmConfig.config,
+				config: mergedConfig,
 				priority: llmConfig.priority
 			});
 			addToNameLookup(state.llmConfigIdsByName, llmConfig.name, existingConfig.id);
@@ -214,10 +221,11 @@ export const importLlmConfigs = ({
 			);
 		}
 
+		const sanitizedConfig = sanitizeImportedConfig(llmConfig.config);
 		const created = createLLMConfig({
 			name: finalName,
 			provider: llmConfig.provider,
-			config: llmConfig.config,
+			config: sanitizedConfig,
 			priority: llmConfig.priority
 		});
 		if (created.id) {

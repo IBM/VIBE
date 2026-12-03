@@ -1,4 +1,6 @@
 import { ExportableDataType } from '@ibm-vibe/types';
+import { parseExportBundle } from '@ibm-vibe/types/data-transfer';
+import { validateBundleSemantics } from '../validate';
 import { buildExportBundle } from '../export';
 import * as agentRepo from '../../../db/repositories/agentRepo';
 import * as conversationRepo from '../../../db/repositories/conversationRepo';
@@ -281,7 +283,7 @@ describe('buildExportBundle', () => {
 				id: 31,
 				name: 'Primary LLM',
 				provider: 'openai',
-				config: '{"model":"gpt-4.1"}',
+				config: '{"model":"gpt-4.1","api_key":"sk-export-secret"}',
 				priority: 10,
 				created_at: '2026-03-01T10:00:00.000Z',
 				updated_at: '2026-03-01T10:00:00.000Z'
@@ -311,12 +313,30 @@ describe('buildExportBundle', () => {
 		]);
 		expect(bundle.data.llm_configs).toEqual([
 			{
+				source_id: 31,
 				name: 'Primary LLM',
 				provider: 'openai',
-				config: '{"model":"gpt-4.1"}',
+				config: '{"model":"gpt-4.1","api_key":"********"}',
 				priority: 10
 			}
 		]);
+	});
+
+	it('keeps configs that differ only by key distinct after export and import parsing', () => {
+		const rows = [1, 2].map((id) => ({
+			id,
+			name: 'Shared',
+			provider: 'openai',
+			priority: 1,
+			config: JSON.stringify({ api_key: `test-key-${id}` })
+		}));
+		mockedConfigRepo.getLLMConfigs.mockReturnValue(rows);
+		const bundle = buildExportBundle([ExportableDataType.LLM_CONFIGS]);
+		const parsed = parseExportBundle(JSON.parse(JSON.stringify(bundle)));
+		if (!parsed.success) throw parsed.error;
+		expect(parsed.data.data.llm_configs?.map((row) => row.source_id)).toEqual([1, 2]);
+		expect(validateBundleSemantics(parsed.data)).toBeUndefined();
+		expect(JSON.stringify(bundle)).not.toContain('test-key-');
 	});
 
 	it('does not query unrelated repositories for unselected types', () => {

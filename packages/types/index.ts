@@ -554,6 +554,7 @@ export interface ExportedTestSuite {
 }
 
 export interface ExportedLLMConfig {
+	source_id?: number;
 	name: string;
 	provider: string;
 	config: string;
