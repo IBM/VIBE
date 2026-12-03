@@ -23,6 +23,8 @@ fi
 # Load environment variables
 export $(cat "$ENV_FILE" | xargs)
 
+export CORS_ORIGIN="${CORS_ORIGIN-http://localhost:$FRONTEND_PORT,http://127.0.0.1:$FRONTEND_PORT,http://localhost:$BACKEND_PORT,http://127.0.0.1:$BACKEND_PORT}"
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -62,7 +64,7 @@ restart_pm2_process() {
 
     if pm2_exists "$process_name"; then
         print_status "Restarting $process_name..."
-        pm2 restart "$process_name"
+        pm2 restart "$process_name" --update-env
         if [ $? -eq 0 ]; then
             print_success "$process_name restarted successfully"
         else

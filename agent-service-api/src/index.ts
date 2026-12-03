@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import routes from './routes';
 import { CORS_CONFIG, POLLER_CONFIG, SERVER_CONFIG } from './config';
-import { getCorsOptions } from './config/cors';
+import { getCorsOptions, DisallowedOriginError } from '@ibm-vibe/config';
 import { jobPoller } from './services/job-poller';
 
 // Create Express app
@@ -20,9 +20,9 @@ const startJobPollerWhenBackendReady = async (): Promise<void> => {
 };
 
 // Middleware
+app.use(cors(getCorsOptions(CORS_CONFIG.origin)));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(cors(getCorsOptions(CORS_CONFIG.origin)));
 
 // Logging middleware
 app.use((req, _res, next) => {
@@ -42,6 +42,10 @@ app.use((_req, res) => {
 
 // Error handler
 app.use((err: any, _req: any, res: any, _next: any) => {
+	if (err instanceof DisallowedOriginError) {
+		res.status(403).json({ error: err.message });
+		return;
+	}
 	if (process.env.NODE_ENV !== 'test') {
 		console.error('Unhandled error:', err);
 	}

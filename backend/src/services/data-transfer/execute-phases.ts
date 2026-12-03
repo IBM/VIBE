@@ -198,7 +198,8 @@ export const importLlmConfigs = ({
 			const mergedConfig = mergeLLMConfigSecrets(
 				llmConfig.config,
 				existingConfig.config,
-				llmConfig.provider === existingConfig.provider
+				existingConfig.provider,
+				llmConfig.provider
 			);
 			updateLLMConfig(existingConfig.id, {
 				name: finalName,

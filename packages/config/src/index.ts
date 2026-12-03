@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export { DisallowedOriginError, getCorsOptions } from './cors';
 
 const booleanFlag = (defaultValue: boolean) =>
 	z

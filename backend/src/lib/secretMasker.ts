@@ -1,3 +1,4 @@
+import { sameLLMDestination } from './llmEndpoint';
 import type { LLMConfig } from '@ibm-vibe/types';
 
 export const MASKED_SECRET_PLACEHOLDER = '********';
@@ -20,7 +21,12 @@ export const maskLLMConfig = (llmConfig: LLMConfig): LLMConfig => {
 	return { ...llmConfig, config: JSON.stringify({ ...parsed, api_key: MASKED_SECRET_PLACEHOLDER }) };
 };
 
-export const mergeLLMConfigSecrets = (input: unknown, existingConfig: string, sameProvider: boolean): string => {
+export const mergeLLMConfigSecrets = (
+	input: unknown,
+	existingConfig: string,
+	existingProvider: string,
+	provider: string
+): string => {
 	const existing = parseLLMConfig(existingConfig);
 	const next = input === undefined ? { ...existing } : parseLLMConfig(input);
 	if (!next) throw new Error('LLM config must be a JSON object');
@@ -29,9 +35,8 @@ export const mergeLLMConfigSecrets = (input: unknown, existingConfig: string, sa
 	if (next.api_key === undefined || next.api_key === MASKED_SECRET_PLACEHOLDER) {
 		delete next.api_key;
 		if (
-			sameProvider &&
 			existing &&
-			next.base_url === existing.base_url &&
+			sameLLMDestination(existingProvider, existing.base_url, provider, next.base_url) &&
 			typeof existing.api_key === 'string' &&
 			existing.api_key !== MASKED_SECRET_PLACEHOLDER
 		) {

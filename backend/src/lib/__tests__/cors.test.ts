@@ -1,4 +1,4 @@
-import { getCorsOptions } from '../cors';
+import { DisallowedOriginError, getCorsOptions } from '@ibm-vibe/config';
 
 describe('getCorsOptions', () => {
 	it('returns wildcard options when originConfig is *', () => {
@@ -41,7 +41,7 @@ describe('getCorsOptions', () => {
 		});
 	});
 
-	it('disallows origins not in origin array by passing false without throwing error', (done) => {
+	it('disallows origins not in origin array with a policy error', (done) => {
 		const options = getCorsOptions(['http://localhost:3000']);
 		const originFn = options.origin as (
 			origin: string | undefined,
@@ -49,8 +49,8 @@ describe('getCorsOptions', () => {
 		) => void;
 
 		originFn('http://evil.com', (err, allow) => {
-			expect(err).toBeNull();
-			expect(allow).toBe(false);
+			expect(err).toBeInstanceOf(DisallowedOriginError);
+			expect(allow).toBeUndefined();
 			done();
 		});
 	});

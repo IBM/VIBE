@@ -183,10 +183,13 @@ router.put(
 			if (config !== undefined && !parseLLMConfig(config)) {
 				return res.status(400).json({ error: 'LLM config must be a JSON object' });
 			}
-			const sameProvider = !provider || provider === existingConfig.provider;
+			if (provider != null && typeof provider !== 'string') {
+				return res.status(400).json({ error: 'Provider must be a string' });
+			}
+			const nextProvider = provider || existingConfig.provider;
 			let configStr: string | undefined;
-			if (config !== undefined || !sameProvider) {
-				configStr = mergeLLMConfigSecrets(config, existingConfig.config, sameProvider);
+			if (config !== undefined || nextProvider !== existingConfig.provider) {
+				configStr = mergeLLMConfigSecrets(config, existingConfig.config, existingConfig.provider, nextProvider);
 			}
 
 			const outboundCheck = checkBaseUrlForSave(configStr);

@@ -18,7 +18,7 @@ import templateRoutes from './routes/templates';
 import responseMapRoutes from './routes/response-maps';
 import dataTransferRoutes from './routes/data-transfer';
 import { serverConfig, corsConfig } from './config';
-import { getCorsOptions } from './lib/cors';
+import { getCorsOptions, DisallowedOriginError } from '@ibm-vibe/config';
 
 const app = express();
 const { port, host } = serverConfig;
@@ -55,6 +55,10 @@ app.get('/api/health', (_req: Request, res: Response) => {
 
 // Basic error handling middleware
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+	if (err instanceof DisallowedOriginError) {
+		res.status(403).json({ error: err.message });
+		return;
+	}
 	/* istanbul ignore next */
 	if (shouldLog) {
 		console.error(err.stack);
