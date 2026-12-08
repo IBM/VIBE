@@ -6,8 +6,9 @@ describe('agent-service-api bootstrap', () => {
 
 	it('wires middleware and starts server', async () => {
 		const use = jest.fn();
-		const listen = jest.fn((_port: number, cb?: () => void) => {
-			if (cb) cb();
+		const listen = jest.fn((_port: number, hostOrCb?: string | (() => void), cb?: () => void) => {
+			const callback = typeof hostOrCb === 'function' ? hostOrCb : cb;
+			if (callback) callback();
 			return {};
 		});
 		const json = jest.fn(() => 'json-mw');
@@ -35,7 +36,8 @@ describe('agent-service-api bootstrap', () => {
 
 		jest.doMock('../config', () => ({
 			POLLER_CONFIG: { baseIntervalMs: 5000 },
-			SERVER_CONFIG: { port: 1234, host: 'localhost' }
+			SERVER_CONFIG: { port: 1234, host: 'localhost' },
+			CORS_CONFIG: { origin: ['http://localhost:3000'] }
 		}));
 
 		const onSpy = jest.spyOn(process, 'on').mockImplementation(() => process);
@@ -45,7 +47,13 @@ describe('agent-service-api bootstrap', () => {
 			require('../index');
 		});
 
-		expect(listen).toHaveBeenCalledWith(1234, expect.any(Function));
+		expect(cors).toHaveBeenCalledWith(
+			expect.objectContaining({
+				origin: expect.any(Function),
+				credentials: true
+			})
+		);
+		expect(listen).toHaveBeenCalledWith(1234, 'localhost', expect.any(Function));
 		await Promise.resolve();
 		expect(healthCheck).toHaveBeenCalled();
 		expect(startPolling).toHaveBeenCalled();

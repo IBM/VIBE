@@ -1,3 +1,4 @@
+import { getLLMEndpoint } from '../lib/llmEndpoint';
 import axios from 'axios';
 import { LLMConfig } from '@ibm-vibe/types';
 import { assertSafeOutboundUrl, guardedAxiosOptions } from '@ibm-vibe/outbound-guard';
@@ -114,13 +115,14 @@ export class LLMConfigService {
 	 * Call Ollama API
 	 */
 	private async callOllama(configData: any, options: LLMRequestOptions): Promise<LLMResponse> {
-		const baseUrl = configData.base_url || 'http://localhost:11434';
+		const url = getLLMEndpoint('ollama', configData.base_url);
 		const model = configData.model || 'llama2';
 
 		try {
-			assertSafeOutboundUrl(baseUrl);
+			if (!url) throw new Error('Invalid LLM endpoint');
+			assertSafeOutboundUrl(url);
 			const response = await axios.post(
-				`${baseUrl}/api/generate`,
+				url,
 				{
 					model,
 					prompt: options.prompt,
@@ -156,12 +158,13 @@ export class LLMConfigService {
 		}
 
 		const model = configData.model || 'gpt-6.1-sol';
-		const baseUrl = configData.base_url || 'https://api.openai.com/v1';
+		const url = getLLMEndpoint('openai', configData.base_url);
 
 		try {
-			assertSafeOutboundUrl(baseUrl);
+			if (!url) throw new Error('Invalid LLM endpoint');
+			assertSafeOutboundUrl(url);
 			const response = await axios.post(
-				`${baseUrl}/chat/completions`,
+				url,
 				{
 					model,
 					messages: [{ role: 'user', content: options.prompt }],
@@ -200,12 +203,13 @@ export class LLMConfigService {
 		}
 
 		const model = configData.model || 'claude-sonnet-5-5';
-		const baseUrl = configData.base_url || 'https://api.anthropic.com/v1';
+		const url = getLLMEndpoint('anthropic', configData.base_url);
 
 		try {
-			assertSafeOutboundUrl(baseUrl);
+			if (!url) throw new Error('Invalid LLM endpoint');
+			assertSafeOutboundUrl(url);
 			const response = await axios.post(
-				`${baseUrl}/messages`,
+				url,
 				{
 					model,
 					messages: [{ role: 'user', content: options.prompt }],
@@ -250,10 +254,11 @@ export class LLMConfigService {
 		}
 
 		const model = configData.model || 'ibm/granite-3-8b-instruct';
-		const baseUrl = configData.base_url || 'https://us-south.ml.cloud.ibm.com';
+		const url = getLLMEndpoint('watsonx', configData.base_url);
 
 		try {
-			assertSafeOutboundUrl(baseUrl);
+			if (!url) throw new Error('Invalid LLM endpoint');
+			assertSafeOutboundUrl(url);
 			const tokenParams = new URLSearchParams();
 			tokenParams.append('grant_type', 'urn:ibm:params:oauth:grant-type:apikey');
 			tokenParams.append('apikey', apiKey);
@@ -268,7 +273,7 @@ export class LLMConfigService {
 			const accessToken = tokenResponse.data.access_token;
 
 			const response = await axios.post(
-				`${baseUrl}/ml/v1/text/generation?version=2023-05-29`,
+				url,
 				{
 					input: options.prompt,
 					model_id: model,
@@ -321,12 +326,13 @@ export class LLMConfigService {
 		}
 
 		const model = configData.model || 'premium';
-		const baseUrl = configData.base_url || 'https://api.us-east.bob.ibm.com';
+		const url = getLLMEndpoint('bob', configData.base_url);
 
 		try {
-			assertSafeOutboundUrl(baseUrl);
+			if (!url) throw new Error('Invalid LLM endpoint');
+			assertSafeOutboundUrl(url);
 			const response = await axios.post(
-				`${baseUrl}/inference/v1/chat/completions`,
+				url,
 				{
 					model,
 					messages: [{ role: 'user', content: options.prompt }],

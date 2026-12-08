@@ -132,6 +132,7 @@ export const formatSuiteEntityName = (suite: ExportedTestSuite, isDuplicateName:
 
 export const buildLLMConfigReferenceKey = (config: ExportedLLMConfig): string => {
 	const serializableConfig = {
+		source_id: config.source_id,
 		name: config.name,
 		provider: config.provider,
 		config: normalizeJsonStringValue(config.config),
